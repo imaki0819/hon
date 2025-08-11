@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本せどり簡易管理ツール【最終版】</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; background-color: #f8fafc; }
+        .modal-bg { background-color: rgba(0,0,0,0.5); }
+        .chart-container { position: relative; height: 320px; width: 100%; }
+        .editing-row input { width: 100%; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 0.375rem; }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 lg:p-6">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">本せどり簡易管理ツール【最終版】</h1>
+            <p class="mt-2 text-gray-600">日々の記録から、ビジネスの状況を視覚的に把握しましょう。</p>
+        </header>
+
+        <div class="flex justify-center items-center gap-4 mb-6 bg-white p-4 rounded-xl shadow-sm">
+            <label for="year-filter" class="font-medium">期間:</label>
+            <select id="year-filter" class="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></select>
+            <select id="month-filter" class="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></select>
+        </div>
+
+        <div class="flex flex-col lg:flex-row gap-6">
+
+            <div class="lg:w-1/2 flex flex-col gap-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4"><i data-lucide="book-copy" class="w-8 h-8 text-blue-500"></i><div><h3 class="text-sm font-semibold text-gray-500">在庫数</h3><p id="total-stock" class="text-2xl font-bold text-blue-600">0</p></div></div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4"><i data-lucide="piggy-bank" class="w-8 h-8 text-green-500"></i><div><h3 class="text-sm font-semibold text-gray-500">粗利益</h3><p id="total-profit" class="text-2xl font-bold text-green-600">¥0</p></div></div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4"><i data-lucide="archive" class="w-8 h-8 text-gray-500"></i><div><h3 class="text-sm font-semibold text-gray-500">仕入総額</h3><p id="total-purchase-cost" class="text-2xl font-bold text-gray-700">¥0</p></div></div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4"><i data-lucide="circle-dollar-sign" class="w-8 h-8 text-gray-500"></i><div><h3 class="text-sm font-semibold text-gray-500">売上総額</h3><p id="total-sales" class="text-2xl font-bold text-gray-700">¥0</p></div></div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm"><h2 class="text-lg font-bold mb-4 text-gray-800">店舗別 利益貢献度</h2><div class="chart-container"><canvas id="store-contribution-chart"></canvas></div></div>
+                <div class="bg-white p-6 rounded-xl shadow-sm"><h2 id="trend-chart-title" class="text-lg font-bold mb-4 text-gray-800">推移グラフ</h2><div class="chart-container"><canvas id="trend-chart"></canvas></div></div>
+            </div>
+
+            <div class="lg:w-1/2 flex flex-col gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm"><h2 class="text-lg font-bold mb-4 text-gray-800">新しい本を仕入れる</h2><form id="add-book-form" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div class="md:col-span-2"><label for="book-title" class="block text-sm font-medium text-gray-700">書籍名</label><input type="text" id="book-title" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></div><div><label for="purchase-price" class="block text-sm font-medium text-gray-700">仕入価格 (円)</label><input type="number" id="purchase-price" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></div><div><label for="purchase-store" class="block text-sm font-medium text-gray-700">仕入れ店舗</label><input type="text" id="purchase-store" required list="store-list" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"><datalist id="store-list"></datalist></div><div class="md:col-span-2"><button type="submit" class="w-full bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-indigo-700 transition-colors">在庫に追加</button></div></form></div>
+                <div class="bg-white p-6 rounded-xl shadow-sm"><h2 class="text-lg font-bold mb-4 text-gray-800">在庫一覧</h2><div class="overflow-y-auto" style="max-height: 600px;"><table class="w-full text-sm text-left"><thead class="bg-gray-50 sticky top-0"><tr><th class="p-3">書籍名</th><th class="p-3">仕入店舗</th><th class="p-3">仕入価格</th><th class="p-3">ステータス</th><th class="p-3">利益</th><th class="p-3 text-center">操作</th></tr></thead><tbody id="inventory-list"></tbody></table></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="sell-modal" class="fixed inset-0 modal-bg items-center justify-center hidden z-50"><div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md m-4"><h2 class="text-xl font-bold mb-6">販売情報を入力</h2><form id="sell-book-form"><input type="hidden" id="sell-book-id"><div class="mb-4"><label for="sell-price" class="block text-sm font-medium text-gray-700">販売価格 (円)</label><input type="number" id="sell-price" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div><div class="mb-4"><label for="fees" class="block text-sm font-medium text-gray-700">手数料 (円)</label><input type="number" id="fees" value="0" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div><div class="mb-4"><label for="shipping-cost" class="block text-sm font-medium text-gray-700">送料 (円)</label><input type="number" id="shipping-cost" value="0" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div><div class="flex justify-end gap-4 mt-8"><button type="button" id="cancel-sell" class="bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg hover:bg-gray-400">キャンセル</button><button type="submit" class="bg-green-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-700">販売済みにする</button></div></form></div></div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // DOM要素
+    const addBookForm = document.getElementById('add-book-form');
+    const inventoryList = document.getElementById('inventory-list');
+    const sellModal = document.getElementById('sell-modal');
+    const sellBookForm = document.getElementById('sell-book-form');
+    const cancelSellBtn = document.getElementById('cancel-sell');
+    const storeDataList = document.getElementById('store-list');
+    const yearFilter = document.getElementById('year-filter');
+    const monthFilter = document.getElementById('month-filter');
+    const trendChartTitle = document.getElementById('trend-chart-title');
+
+    // Chartインスタンス
+    let storeChart, trendChart;
+    
+    // アプリケーションの状態
+    let inventory = [];
+    let editingBookId = null;
+
+    // --- 初期化 ---
+    function initialize() {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        loadData();
+        addEventListeners();
+        render();
+    }
+
+    function addEventListeners() {
+        addBookForm.addEventListener('submit', handleAddBook);
+        inventoryList.addEventListener('click', handleInventoryClick);
+        sellBookForm.addEventListener('submit', handleSellBook);
+        cancelSellBtn.addEventListener('click', closeModal);
+        yearFilter.addEventListener('change', render);
+        monthFilter.addEventListener('change', render);
+    }
+    
+    // --- データ永続化 ---
+    function loadData() {
+        const savedData = localStorage.getItem('bookSedoriFinalWithMonth');
+        if (savedData) inventory = JSON.parse(savedData);
+    }
+
+    function saveData() { localStorage.setItem('bookSedoriFinalWithMonth', JSON.stringify(inventory)); }
+
+    // --- イベントハンドラ ---
+    function handleAddBook(e) {
+        e.preventDefault();
+        const titleInput = document.getElementById('book-title'), priceInput = document.getElementById('purchase-price'), storeInput = document.getElementById('purchase-store');
+        const title = titleInput.value.trim(), purchasePrice = parseInt(priceInput.value), purchaseStore = storeInput.value.trim();
+        if (!title || isNaN(purchasePrice) || !purchaseStore) { alert('書籍名、仕入価格、仕入れ店舗を正しく入力してください。'); return; }
+        inventory.unshift({ id: Date.now(), title, purchasePrice, purchaseStore, status: '在庫', sellPrice: 0, fees: 0, shippingCost: 0, addDate: new Date().toISOString(), sellDate: null });
+        addBookForm.reset(); titleInput.focus(); render();
+    }
+    
+    function handleInventoryClick(e) {
+        const target = e.target, bookId = parseInt(target.dataset.id);
+        if (!bookId) return;
+        if (target.classList.contains('sell-btn')) {
+            editingBookId = null; document.getElementById('sell-book-id').value = bookId; sellModal.style.display = 'flex';
+        } else if (target.classList.contains('edit-btn')) {
+            editingBookId = bookId; render();
+        } else if (target.classList.contains('save-btn')) {
+            const row = target.closest('tr'), newTitle = row.querySelector('.edit-title').value.trim(), newStore = row.querySelector('.edit-store').value.trim(), newPrice = parseInt(row.querySelector('.edit-price').value);
+            if (!newTitle || !newStore || isNaN(newPrice)) { alert('書籍名、店舗、価格を正しく入力してください。'); return; }
+            const bookIndex = inventory.findIndex(b => b.id === bookId);
+            if (bookIndex > -1) { inventory[bookIndex].title = newTitle; inventory[bookIndex].purchaseStore = newStore; inventory[bookIndex].purchasePrice = newPrice; }
+            editingBookId = null; render();
+        } else if (target.classList.contains('cancel-edit-btn')) {
+            editingBookId = null; render();
+        }
+    }
+
+    function handleSellBook(e) {
+        e.preventDefault();
+        const bookId = parseInt(document.getElementById('sell-book-id').value), sellPrice = parseInt(document.getElementById('sell-price').value), fees = parseInt(document.getElementById('fees').value) || 0, shippingCost = parseInt(document.getElementById('shipping-cost').value) || 0;
+        if (isNaN(sellPrice)) { alert('販売価格を正しく入力してください。'); return; }
+        const bookIndex = inventory.findIndex(b => b.id === bookId);
+        if (bookIndex > -1) { Object.assign(inventory[bookIndex], { status: '販売済み', sellPrice, fees, shippingCost, sellDate: new Date().toISOString() }); }
+        closeModal(); render();
+    }
+
+    function closeModal() { sellBookForm.reset(); sellModal.style.display = 'none'; }
+
+    // --- フィルタリング ---
+    function getFilteredSoldInventory() {
+        const selectedYear = yearFilter.value, selectedMonth = monthFilter.value;
+        if (selectedYear === 'all') return inventory.filter(b => b.status === '販売済み');
+        return inventory.filter(book => {
+            if (book.status !== '販売済み' || !book.sellDate) return false;
+            const itemDate = new Date(book.sellDate);
+            const yearMatch = itemDate.getFullYear().toString() === selectedYear;
+            const monthMatch = selectedMonth === 'all' || (itemDate.getMonth() + 1).toString() === selectedMonth;
+            return yearMatch && monthMatch;
+        });
+    }
+
+    // --- レンダリング (描画) ---
+    function render() {
+        const filteredSoldItems = getFilteredSoldInventory();
+        updateFilters();
+        renderInventoryList(inventory);
+        updateDashboard(filteredSoldItems);
+        renderCharts(filteredSoldItems);
+        saveData();
+    }
+    
+    function renderInventoryList(items) {
+        inventoryList.innerHTML = '';
+        if (items.length === 0) { inventoryList.innerHTML = `<tr><td colspan="6" class="text-center p-8 text-gray-500">まだ在庫がありません。</td></tr>`; return; }
+        items.forEach(book => {
+            const isEditing = book.id === editingBookId, row = document.createElement('tr');
+            row.className = `border-b hover:bg-gray-50 ${isEditing ? 'editing-row' : ''} ${book.status === '販売済み' ? 'bg-gray-50 text-gray-500' : ''}`;
+            if (isEditing) {
+                 row.innerHTML = `<td class="p-2"><input type="text" class="edit-title" value="${book.title}"></td><td class="p-2"><input type="text" class="edit-store" value="${book.purchaseStore || ''}"></td><td class="p-2"><input type="number" class="edit-price" value="${book.purchasePrice}"></td><td class="p-2">-</td><td class="p-2">-</td><td class="p-2 text-center whitespace-nowrap"><button data-id="${book.id}" class="save-btn bg-blue-500 text-white text-xs font-bold py-1 px-3 rounded-lg hover:bg-blue-600">保存</button><button data-id="${book.id}" class="cancel-edit-btn bg-gray-500 text-white text-xs font-bold py-1 px-3 rounded-lg hover:bg-gray-600">中止</button></td>`;
+            } else {
+                const profit = book.status === '販売済み' ? (book.sellPrice - book.purchasePrice - book.fees - book.shippingCost) : '-', profitColor = typeof profit === 'number' && profit > 0 ? 'text-green-600' : typeof profit === 'number' && profit < 0 ? 'text-red-600' : 'text-gray-700', statusBadge = book.status === '販売済み' ? `<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full">販売済み</span>` : `<span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full">在庫</span>`, priceText = (typeof book.purchasePrice === 'number' && !isNaN(book.purchasePrice)) ? book.purchasePrice.toLocaleString() : 'Error';
+                row.innerHTML = `<td class="p-3 font-medium ${book.status === '販売済み' ? '' : 'text-gray-800'}">${book.title}</td><td class="p-3">${book.purchaseStore || '-'}</td><td class="p-3">¥${priceText}</td><td class="p-3">${statusBadge}</td><td class="p-3 font-bold ${profitColor}">${typeof profit === 'number' ? '¥' + profit.toLocaleString() : profit}</td><td class="p-3 text-center whitespace-nowrap">${book.status === '在庫' ? `<button data-id="${book.id}" class="sell-btn bg-green-500 text-white text-xs font-bold py-1 px-3 rounded-lg hover:bg-green-600">販売</button>` : ''}<button data-id="${book.id}" class="edit-btn bg-yellow-500 text-white text-xs font-bold py-1 px-3 rounded-lg hover:bg-yellow-600">編集</button></td>`;
+            }
+            inventoryList.appendChild(row);
+        });
+    }
+
+    function updateDashboard(filteredItems) {
+        const stockCount = inventory.filter(b => b.status === '在庫').length;
+        const purchaseCost = filteredItems.reduce((sum, b) => sum + (b.purchasePrice || 0), 0);
+        const sales = filteredItems.reduce((sum, b) => sum + (b.sellPrice || 0), 0);
+        const profit = filteredItems.reduce((sum, b) => sum + ((b.sellPrice || 0) - (b.purchasePrice || 0) - (b.fees || 0) - (b.shippingCost || 0)), 0);
+
+        document.getElementById('total-stock').textContent = stockCount.toLocaleString();
+        document.getElementById('total-purchase-cost').textContent = `¥${purchaseCost.toLocaleString()}`;
+        document.getElementById('total-sales').textContent = `¥${sales.toLocaleString()}`;
+        const profitEl = document.getElementById('total-profit');
+        profitEl.textContent = `¥${profit.toLocaleString()}`;
+        profitEl.className = 'text-2xl font-bold ';
+        profitEl.classList.add(profit >= 0 ? 'text-green-600' : 'text-red-600');
+    }
+
+    function updateFilters() {
+        const currentYear = yearFilter.value, currentMonth = monthFilter.value;
+        const years = new Set(inventory.filter(b => b.sellDate).map(b => new Date(b.sellDate).getFullYear()));
+        yearFilter.innerHTML = '<option value="all">全体</option>';
+        Array.from(years).sort((a,b) => b-a).forEach(year => { const option = document.createElement('option'); option.value = year; option.textContent = `${year}年`; yearFilter.appendChild(option); });
+        yearFilter.value = Array.from(yearFilter.options).some(opt => opt.value === currentYear) ? currentYear : 'all';
+
+        monthFilter.innerHTML = '<option value="all">年間</option>';
+        for (let i = 1; i <= 12; i++) { const option = document.createElement('option'); option.value = i; option.textContent = `${i}月`; monthFilter.appendChild(option); }
+        monthFilter.value = currentMonth;
+        
+        const stores = new Set(inventory.map(b => b.purchaseStore).filter(Boolean));
+        storeDataList.innerHTML = '';
+        Array.from(stores).sort().forEach(store => { const option = document.createElement('option'); option.value = store; storeDataList.appendChild(option); });
+    }
+    
+    function renderCharts(soldItems) {
+        renderStoreContributionChart(soldItems);
+        renderTrendChart(soldItems);
+    }
+
+    function renderStoreContributionChart(soldItems) {
+        const storeData = {};
+        soldItems.forEach(book => {
+            const store = book.purchaseStore || '不明', profit = ((book.sellPrice || 0) - (book.purchasePrice || 0) - (book.fees || 0) - (book.shippingCost || 0));
+            if (!storeData[store]) storeData[store] = 0;
+            storeData[store] += profit;
+        });
+        const sortedStores = Object.entries(storeData).sort((a, b) => b[1] - a[1]), labels = sortedStores.map(e => e[0]), data = sortedStores.map(e => e[1]);
+        const ctx = document.getElementById('store-contribution-chart').getContext('2d');
+        if (storeChart) storeChart.destroy();
+        storeChart = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: '利益', data, backgroundColor: 'rgba(56, 189, 248, 0.6)', borderColor: 'rgb(14, 165, 233)', borderWidth: 1 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } } });
+    }
+
+    function renderTrendChart(soldItems) {
+        const selectedYear = yearFilter.value, selectedMonth = monthFilter.value;
+        let labels, salesData, profitData;
+        trendChartTitle.textContent = "推移グラフ";
+
+        if (selectedYear !== 'all' && selectedMonth !== 'all') {
+            trendChartTitle.textContent = `${selectedYear}年${selectedMonth}月 日別推移`;
+            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+            labels = Array.from({ length: daysInMonth }, (_, i) => `${i + 1}日`);
+            salesData = Array(daysInMonth).fill(0); profitData = Array(daysInMonth).fill(0);
+            soldItems.forEach(book => {
+                const day = new Date(book.sellDate).getDate() - 1;
+                salesData[day] += book.sellPrice;
+                profitData[day] += ((book.sellPrice || 0) - (book.purchasePrice || 0) - (book.fees || 0) - (book.shippingCost || 0));
+            });
+        } else {
+            const dataMap = {};
+            soldItems.forEach(book => {
+                const date = new Date(book.sellDate);
+                const key = selectedYear === 'all' ? date.getFullYear() : date.getMonth();
+                if (!dataMap[key]) dataMap[key] = { sales: 0, profit: 0 };
+                dataMap[key].sales += book.sellPrice;
+                dataMap[key].profit += ((book.sellPrice || 0) - (book.purchasePrice || 0) - (book.fees || 0) - (book.shippingCost || 0));
+            });
+            
+            if (selectedYear === 'all') {
+                trendChartTitle.textContent = '年次推移';
+                const years = Object.keys(dataMap).sort();
+                labels = years.map(y => `${y}年`);
+                salesData = years.map(y => dataMap[y].sales);
+                profitData = years.map(y => dataMap[y].profit);
+            } else {
+                trendChartTitle.textContent = `${selectedYear}年 月次推移`;
+                labels = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
+                salesData = Array(12).fill(0); profitData = Array(12).fill(0);
+                for (const monthKey in dataMap) {
+                    salesData[monthKey] = dataMap[monthKey].sales;
+                    profitData[monthKey] = dataMap[monthKey].profit;
+                }
+            }
+        }
+        const ctx = document.getElementById('trend-chart').getContext('2d');
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(ctx, { type: 'bar', data: { labels, datasets: [ { label: '売上', data: salesData, backgroundColor: 'rgba(56, 189, 248, 0.6)', borderColor: 'rgb(14, 165, 233)', borderWidth: 1 }, { label: '利益', data: profitData, backgroundColor: 'rgba(134, 239, 172, 0.6)', borderColor: 'rgb(34, 197, 94)', borderWidth: 1 } ] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { position: 'bottom' } } } });
+    }
+
+    // 初期実行
+    initialize();
+});
+</script>
+</body>
+</html>
